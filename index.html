@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible,sele
 
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><div class="wrap">
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script></head><body><div class="wrap">
 <style>
 .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .top h1{font:900 26px/1.1 "Noto Serif TC",serif;margin:0}
@@ -409,11 +409,37 @@ function stopAll(){tok++;clearTimeout(autoNext);clearTimeout(startTimer);clearIn
 function toMenu(){stopAll();if(NR){NR.leave().catch(()=>{});NR=null}if(room)room.presence({q:null}).catch(()=>{});G=null;mode="menu";isEngine=false;render()}
 
 /* ---- 連線 ---- */
+/* ---- Supabase 連線 ---- */
+const SB_URL="https://peclvubtsjmrdhcscsyu.supabase.co",SB_KEY="sb_publishable_hOw_-fOfF565RXbKghTtqQ_p8Amnl5k";
+let sb=null;
+function getSb(){if(!sb&&window.supabase&&window.supabase.createClient){try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:20}}})}catch(e){sb=null}}return sb}
+const TAB=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const TOPICS=["st","act","match"];
+function makeChan(name){
+  const c=getSb().channel("fourcolor-"+name,{config:{broadcast:{self:true,ack:false},presence:{key:TAB}}});
+  const subs={},peerSubs=[];let peers=[],me={},ok=false,closed=false;
+  for(const t of TOPICS)c.on("broadcast",{event:t},m=>{const pl=m.payload||{};const msg={topic:t,data:pl.d,peer:String(pl.p||""),isMe:pl.p===TAB,sameTab:pl.p===TAB,kind:"viewer"};(subs[t]||[]).forEach(f=>{try{f(msg)}catch(e){console.error(e)}})});
+  c.on("presence",{event:"sync"},()=>{const st=c.presenceState(),old=new Map(peers.map(p=>[p.peer,p]));
+    const np=Object.keys(st).map(k=>{const meta=(st[k]&&st[k][0])||{};const pr=Object.assign({},meta);delete pr.presence_ref;return{peer:k,presence:pr,isMe:k===TAB,sameTab:k===TAB,kind:"viewer",guest:false}});
+    const joined=np.filter(p=>!old.has(p.peer)),left=peers.filter(p=>!np.some(q=>q.peer===p.peer));peers=np;
+    peerSubs.forEach(f=>{try{f({peers,joined,left,updated:[]})}catch(e){console.error(e)}})});
+  const ready=new Promise((res,rej)=>{c.subscribe(status=>{if(status==="SUBSCRIBED"){ok=true;c.track(me).catch(()=>{});res()}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){if(!ok)rej(new Error(status))}})});
+  const api={name,ready,
+    emit:async(t,d)=>{if(closed)return;await c.send({type:"broadcast",event:t,payload:{d,p:TAB}})},
+    on:(t,f)=>{(subs[t]=subs[t]||[]).push(f);return()=>{subs[t]=subs[t].filter(x=>x!==f)}},
+    presence:async patch=>{for(const k in patch){if(patch[k]===null)delete me[k];else me[k]=patch[k]}if(ok&&!closed)await c.track(Object.assign({},me))},
+    peers:()=>peers.length?peers:[{peer:TAB,presence:me,isMe:true,sameTab:true,kind:"viewer"}],
+    onPeers:(f)=>{peerSubs.push(f);setTimeout(()=>f({peers:api.peers(),joined:api.peers(),left:[],updated:[]}),0);return()=>{}},
+    leave:async()=>{closed=true;try{await c.untrack()}catch(e){}try{await getSb().removeChannel(c)}catch(e){}}};
+  return api}
 async function initNet(){
-  if(!window.claude||!window.claude.use){netOK=false;render();return}
-  try{room=await window.claude.use("room")}catch(e){room=null}
-  netOK=!!room;render();if(!room)return;
-  room.onPeers(ch=>{const m=ch.peers.find(p=>p.sameTab);if(m)myPeer=m.peer;if(mode==="queue")render()},()=>{netOK=false;render()});
+  myPeer=TAB;
+  if(!getSb()){netOK=false;render();return}
+  const lob=makeChan("lobby");
+  try{await Promise.race([lob.ready,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),10000))])}catch(e){netOK=false;render();return}
+  room=Object.assign({},lob,{join:async name=>{const ch=makeChan("r-"+name);await Promise.race([ch.ready,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),10000))]);return ch}});
+  netOK=true;render();
+  room.onPeers(()=>{if(mode==="queue")render()});
   room.on("match",msg=>{const d=msg.data;if(mode!=="queue"||!d||!Array.isArray(d.peers)||typeof d.code!=="string")return;
     if(!/^m-[a-z0-9]{6,12}$/.test(d.code)||!d.peers.includes(myPeer))return;enterRoom(d.code,false,null)})}
 function startQueue(){
@@ -454,7 +480,7 @@ function hostStart(){
   let k=0;while(seats.length<4)seats.push({kind:"ai",nick:"電腦"+AIN[k++]});
   G={mode:"online",code:window.__code,hostPeer:myPeer,seats,scores:[0,0,0,0],dealer:0,round:0,base:opt.base,force:!!opt.forceGP,v:0};
   mode="online";me=seats.findIndex(s=>s.peer===myPeer);
-  beat=setInterval(()=>{if(NR&&G)NR.emit("st",G).catch(()=>{})},3000);
+  beat=setInterval(()=>{if(NR&&G)NR.emit("st",G).catch(()=>{})},10000);
   newRound()}
 function onState(msg){
   if(isEngine||msg.sameTab)return;const d=msg.data;
@@ -474,79 +500,62 @@ function answer(v){
   UI.sel=null;UI.note="";
   if(isEngine){if(validAns(me,P,v))resolvePend(P.id,v);return}
   UI.sentId=P.id;render();
-  NR.emit("act",{id:P.id,v}).catch(e=>{UI.sentId=0;UI.note=e&&e.code==="not_permitted"?"你的權限只能觀看，請房主把你設成可以編輯或參與的成員":"送出失敗，請再點一次";render()})}
+  NR.emit("act",{id:P.id,v}).catch(e=>{UI.sentId=0;UI.note=e&&e.code==="not_permitted"?"送出失敗，請再點一次":"送出失敗，請再點一次";render()})}
 
 /* ---- 帳號 ---- */
-let db=null,usr=null,isAdmin=false,AUTH={st:"checking"},unsubKey=null,unsubNick=null,nickTimer=null;
-const ADM={accts:[],nicks:{},unsub:[],msg:"",del:null,dirty:false};
+let AUTH={st:"checking"},nickTimer=null;
+const ADM={accts:[],msg:"",del:null,dirty:false,loaded:false};
 const AL="abcdefghjkmnpqrstuvwxyz23456789";
 const genPw=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>AL[b%AL.length]).join("");
-async function hashOf(name,pw){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sise|"+name.trim().toLowerCase()+"|"+pw.trim()));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-const ADMIN_H="89bf39b91b7a5f34ae4e8f0126feb82145169cd1abae3aaf1c1cd3f86a76fc79";
 const canPlay=()=>AUTH.st==="ok";
 const isAdm=()=>AUTH.st==="ok"&&AUTH.admin===true;
+async function rpc(fn,args){const c=getSb();if(!c)throw new Error("nosb");const r=await c.rpc(fn,args);if(r.error)throw r.error;return r.data||{}}
+function setAuth(d,token){AUTH={st:"ok",token,admin:!!d.admin,name:String(d.name||""),nick:String(d.nick||"")};
+  if(AUTH.nick){opt.nick=AUTH.nick.slice(0,10);save()}try{localStorage.setItem("fc-auth",JSON.stringify({t:token}))}catch(e){}}
 async function initAuth(){
-  let sv0=null;try{sv0=JSON.parse(localStorage.getItem("sise-auth")||"null")}catch(e){}
-  const savedAdmin=!!(sv0&&sv0.admin&&sv0.h===ADMIN_H);
-  if(!window.claude||!window.claude.use){AUTH=savedAdmin?{st:"ok",admin:true,name:"admin"}:{st:"nodb"};render();return}
-  try{[db,usr]=await Promise.all([window.claude.use("db"),window.claude.use("user")])}catch(e){}
-  try{isAdmin=usr?!!(await usr.canEdit()):false}catch(e){isAdmin=false}
-  if(!db){AUTH=savedAdmin?{st:"ok",admin:true,name:"admin"}:{st:"nodb"};render();return}
-  let sv=null;try{sv=JSON.parse(localStorage.getItem("sise-auth")||"null")}catch(e){}
-  if(sv&&sv.admin&&sv.h===ADMIN_H){AUTH={st:"ok",admin:true,name:"admin"};render();return}
-  if(sv&&typeof sv.h==="string"&&typeof sv.aid==="string")await bindAccount(sv.h,sv.aid,sv.name);else{AUTH={st:"need"};render()}}
-async function bindAccount(h,aid,name){
-  let snap;try{snap=await db.doc("keys/"+h).get()}catch(e){AUTH={st:"need",err:"連不上帳號資料，請稍後再試"};render();return}
-  if(!snap.exists||snap.data().aid!==aid){try{localStorage.removeItem("sise-auth")}catch(e){}AUTH={st:"need",err:name?"這個帳號已失效，請重新登入":""};render();return}
-  AUTH={st:"ok",aid,h,name:String(name||"")};
-  try{localStorage.setItem("sise-auth",JSON.stringify({h,aid,name:AUTH.name}))}catch(e){}
-  if(unsubKey)unsubKey();unsubKey=db.doc("keys/"+h).onSnapshot(s=>{if(!s.metadata.fromCache&&!s.exists)logout("這個帳號已被管理員停用或改了密碼，請重新登入")},()=>{});
-  if(unsubNick)unsubNick();unsubNick=db.doc("nicks/"+aid).onSnapshot(s=>{if(!s.exists)return;const n=String(s.data().nick||"").trim().slice(0,10);if(n&&n!==opt.nick){opt.nick=n;save();render()}},()=>{});
+  if(!getSb()){AUTH={st:"nodb"};render();return}
+  let sv=null;try{sv=JSON.parse(localStorage.getItem("fc-auth")||"null")}catch(e){}
+  if(!sv||typeof sv.t!=="string"){AUTH={st:"need"};render();return}
+  try{const d=await rpc("fc_session",{p_token:sv.t});if(d.ok)setAuth(d,sv.t);else{try{localStorage.removeItem("fc-auth")}catch(e){}AUTH={st:"need",err:"登入已失效，請重新登入"}}}
+  catch(e){AUTH={st:"need",err:"連不上伺服器，請稍後再試"}}
   render()}
 async function login(){
   const name=$("lgName").value.trim(),pw=$("lgPw").value.trim();
   if(!name||!pw){AUTH.err="請輸入帳號和密碼";render();return}
   AUTH.err="檢查中…";render();
-  const h=await hashOf(name,pw);
-  if(h===ADMIN_H){$("lgPw").value="";AUTH={st:"ok",admin:true,name:"admin"};try{localStorage.setItem("sise-auth",JSON.stringify({admin:true,h}))}catch(e){}render();return}
-  if(!db){AUTH.err="這裡無法驗證帳號";render();return}let snap;
-  try{snap=await db.doc("keys/"+h).get()}catch(e){AUTH.err="連不上帳號資料，請稍後再試";render();return}
-  if(!snap.exists){AUTH.err="帳號或密碼不對";render();return}
-  $("lgPw").value="";await bindAccount(h,String(snap.data().aid),name)}
-function logout(msg){if(unsubKey)unsubKey();if(unsubNick)unsubNick();unsubKey=unsubNick=null;try{localStorage.removeItem("sise-auth")}catch(e){}
-  AUTH={st:"need",err:msg||""};if(mode!=="menu")toMenu();else render()}
-function nickChanged(v){v=v.trim().slice(0,10);if(!v)return;opt.nick=v;save();if(AUTH.st!=="ok"||!db)return;
-  clearTimeout(nickTimer);nickTimer=setTimeout(()=>{db.doc("nicks/"+AUTH.aid).set({nick:v}).catch(()=>{})},800)}
-function openAdmin(){
-  if(!isAdm())return;if(!db){UI.note="這裡連不到帳號資料，後台無法使用";render();return}stopAll();mode="admin";
-  if(!ADM.unsub.length){
-    ADM.unsub.push(db.collection("accts").onSnapshot(s=>{ADM.accts=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.at||0)-(b.at||0));ADM.loaded=true;if(mode==="admin")renderAdminList()},()=>{ADM.msg="讀不到帳號資料";render()}));
-    ADM.unsub.push(db.collection("nicks").onSnapshot(s=>{ADM.nicks={};s.docs.forEach(d=>{ADM.nicks[d.id]=String(d.data().nick||"")});if(mode==="admin")renderAdminList()},()=>{}))}
-  if(!$("adPw").value)$("adPw").value=genPw();
+  try{const d=await rpc("fc_login",{p_name:name,p_pw:pw});
+    if(!d.ok){AUTH.err="帳號或密碼不對";render();return}
+    $("lgPw").value="";setAuth(d,d.token)}
+  catch(e){AUTH.err="連不上伺服器，請稍後再試"}
   render()}
+function logout(msg){const t=AUTH.token;if(t)rpc("fc_logout",{p_token:t}).catch(()=>{});try{localStorage.removeItem("fc-auth")}catch(e){}
+  AUTH={st:"need",err:msg||""};if(mode!=="menu")toMenu();else render()}
+function nickChanged(v){v=v.trim().slice(0,10);if(!v)return;opt.nick=v;save();if(AUTH.st!=="ok"||AUTH.admin)return;
+  clearTimeout(nickTimer);nickTimer=setTimeout(()=>{rpc("fc_set_nick",{p_token:AUTH.token,p_nick:v}).then(d=>{if(!d.ok)logout("登入已失效，請重新登入")}).catch(()=>{})},800)}
+async function admLoad(){try{const d=await rpc("fc_admin_list",{p_token:AUTH.token});if(!d.ok){logout("管理員登入已失效，請重新登入");return}
+  ADM.accts=Array.isArray(d.rows)?d.rows:[];ADM.loaded=true}catch(e){ADM.msg="讀不到帳號資料，請稍後再試"}render()}
+function openAdmin(){if(!isAdm())return;stopAll();mode="admin";ADM.loaded=false;if(!$("adPw").value)$("adPw").value=genPw();render();admLoad()}
 async function admCreate(){
   const name=$("adName").value.trim(),pw=$("adPw").value.trim()||genPw(),nick=($("adNick").value.trim()||name).slice(0,10);
   if(!/^\S{2,20}$/.test(name)){ADM.msg="帳號要 2 到 20 個字，不能有空白";render();return}
   if(pw.length<4||/\s/.test(pw)){ADM.msg="密碼至少 4 個字，不能有空白";render();return}
-  if(name.toLowerCase()==="admin"||ADM.accts.some(a=>String(a.name).toLowerCase()===name.toLowerCase())){ADM.msg="這個帳號已經有了";render();return}
-  const aid="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),h=await hashOf(name,pw);
-  try{await db.doc("accts/"+aid).set({name,pw,h,at:Date.now()});await db.doc("keys/"+h).set({aid});await db.doc("nicks/"+aid).set({nick});
-    ADM.msg=`已新增：帳號 ${name}，密碼 ${pw}`;$("adName").value="";$("adNick").value="";$("adPw").value=genPw()}
-  catch(e){ADM.msg=e&&e.code==="quota_exceeded"?"新增失敗：資料已滿":"新增失敗，請再試一次"}
-  render()}
-async function admResetPw(aid){const a=ADM.accts.find(x=>x.id===aid);if(!a)return;const pw=genPw(),h=await hashOf(String(a.name),pw);
-  try{await db.doc("keys/"+h).set({aid});if(a.h&&a.h!==h)await db.doc("keys/"+a.h).delete();await db.doc("accts/"+aid).update({pw,h});ADM.msg=`${a.name} 的新密碼：${pw}`}
-  catch(e){ADM.msg="重設失敗，請再試一次"}render()}
-async function admDelete(aid){const a=ADM.accts.find(x=>x.id===aid);if(!a)return;
-  try{if(a.h)await db.doc("keys/"+a.h).delete();await db.doc("nicks/"+aid).delete();await db.doc("accts/"+aid).delete();ADM.msg=`已刪除帳號 ${a.name}`}
-  catch(e){ADM.msg="刪除失敗，請再試一次"}ADM.del=null;render()}
-function admNick(aid,v){v=v.trim().slice(0,10);if(!v)return;db.doc("nicks/"+aid).set({nick:v}).then(()=>{ADM.msg="暱稱已更新";render()}).catch(()=>{ADM.msg="暱稱更新失敗";render()})}
+  try{const d=await rpc("fc_admin_create",{p_token:AUTH.token,p_name:name,p_pw:pw,p_nick:nick});
+    if(d.ok){ADM.msg=`已新增：帳號 ${name}，密碼 ${pw}`;$("adName").value="";$("adNick").value="";$("adPw").value=genPw()}
+    else ADM.msg=d.err==="dup"?"這個帳號已經有了":d.err==="short"?"帳號或密碼太短":"新增失敗，請重新登入後台"}
+  catch(e){ADM.msg="新增失敗，請再試一次"}
+  await admLoad()}
+async function admResetPw(id){const a=ADM.accts.find(x=>x.id===id);if(!a)return;const pw=genPw();
+  try{const d=await rpc("fc_admin_reset_pw",{p_token:AUTH.token,p_id:id,p_pw:pw});ADM.msg=d.ok?`${a.name} 的新密碼：${pw}`:"重設失敗"}catch(e){ADM.msg="重設失敗，請再試一次"}await admLoad()}
+async function admDelete(id){const a=ADM.accts.find(x=>x.id===id);if(!a)return;
+  try{const d=await rpc("fc_admin_delete",{p_token:AUTH.token,p_id:id});ADM.msg=d.ok?`已刪除帳號 ${a.name}`:"刪除失敗"}catch(e){ADM.msg="刪除失敗，請再試一次"}ADM.del=null;await admLoad()}
+async function admNick(id,v){v=v.trim().slice(0,10);if(!v)return;
+  try{const d=await rpc("fc_admin_set_nick",{p_token:AUTH.token,p_id:id,p_nick:v});ADM.msg=d.ok?"暱稱已更新":"暱稱更新失敗"}catch(e){ADM.msg="暱稱更新失敗"}await admLoad()}
 function renderAdminList(){
   const L=$("admList");if(L.contains(document.activeElement)){ADM.dirty=true;return}ADM.dirty=false;
   $("admCount").textContent=`玩家帳號（${ADM.accts.length}）`;
   L.innerHTML=!ADM.loaded?`<li class="empty">讀取中…</li>`:!ADM.accts.length?`<li>還沒有帳號，從上面新增第一個。</li>`:
     ADM.accts.map(a=>`<li><div class="top2"><span class="nm">${esc(a.name)}</span><span>密碼 <span class="pw">${esc(a.pw)}</span></span></div>
-    <div class="nrow">暱稱<input data-nick="${esc(a.id)}" maxlength="10" value="${esc(ADM.nicks[a.id]||"")}"></div>
+    <div class="nrow">暱稱<input data-nick="${esc(a.id)}" maxlength="10" value="${esc(a.nick||"")}"></div>
     <div class="btns2"><button data-a="admCopy" data-id="${esc(a.id)}">複製帳號密碼</button><button data-a="admReset" data-id="${esc(a.id)}">重設密碼</button>
     <button data-a="admDel" data-id="${esc(a.id)}" class="danger">${ADM.del===a.id?"確定刪除？再按一次":"刪除"}</button></div></li>`).join("")}
 
@@ -560,7 +569,7 @@ function render(){
   $("menuView").hidden=mode!=="menu"||gate;$("waitView").hidden=!(mode==="queue"||mode==="wait");$("gameView").hidden=!(mode==="single"||mode==="online");
   $("sndBtn").textContent=opt.sound===false?"音效：關":"音效：開";
   if(gate)return renderLogin();
-  if(mode==="admin"){$("tinfo").textContent="";$("admMsg").textContent=ADM.msg||(isAdmin?"":"注意：你目前登入的 Claude 帳號沒有這個頁面的編輯權限，新增或修改會失敗。請用頁面擁有者的 Claude 帳號操作。");return renderAdminList()}
+  if(mode==="admin"){$("tinfo").textContent="";$("admMsg").textContent=ADM.msg;return renderAdminList()}
   if(mode==="menu")return renderMenu();
   if(mode==="queue"||mode==="wait")return renderWait();
   renderGame()}
@@ -569,14 +578,14 @@ function renderLogin(){
   $("lgErr").textContent=AUTH.err||"";
   const off=AUTH.st==="nodb"||AUTH.st==="checking";
   $("bLogin").disabled=AUTH.st==="checking";
-  $("lgNote").textContent=AUTH.st==="checking"?"檢查帳號中…":AUTH.st==="nodb"?"這裡沒辦法驗證帳號：請登入 Claude，從管理員給你的連結打開這個頁面。":"請輸入管理員給你的帳號和密碼。"}
+  $("lgNote").textContent=AUTH.st==="checking"?"檢查帳號中…":AUTH.st==="nodb"?"連不上帳號伺服器，請確認網路後重新整理。":"請輸入管理員給你的帳號和密碼。"}
 function renderMenu(){
   $("acct").innerHTML=(AUTH.st==="ok"?`<span>帳號 <b>${esc(AUTH.name||"已登入")}</b></span><button data-a="logout">登出</button>`:"")+(isAdm()?`<button data-a="admin" class="gold">後台管理</button>`:"");
   $("tinfo").textContent="";
   if(!$("fan").innerHTML)$("fan").innerHTML=[0,9,16,27,4].map((c,i)=>card(c,"big").replace('class="k','style="transform:rotate('+((i-2)*9)+'deg) translateY('+Math.abs(i-2)*6+'px)" class="k')).join("");
   if(document.activeElement!==$("nick"))$("nick").value=opt.nick;
   for(const id of["bRandom","bCreate","bJoin"])$(id).disabled=!netOK;
-  $("netNote").textContent=UI.note||(netOK===null?"連線檢查中…":netOK?"連線可用：只有被邀請到這個頁面、權限是可以參與或編輯的成員能一起玩。":"這裡無法連線：用公開連結打開、或沒有參與權限時，只能玩單機。")}
+  $("netNote").textContent=UI.note||(netOK===null?"連線檢查中…":netOK?"連線可用：用房號找朋友，或隨機配對其他玩家。":"目前連不上連線伺服器，只能玩單機。")}
 function renderWait(){
   const code=window.__code||"";
   if(mode==="queue"){const Q=netOK?queuePeers():[],lead=Q[0]&&Q[0].peer===myPeer,left=Math.max(0,30-((Date.now()-qT0)/1000|0));
