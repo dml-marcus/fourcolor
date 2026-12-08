@@ -458,25 +458,30 @@ async function enterRoom(code,host,exp){
   stopAll();if(room)room.presence({q:null}).catch(()=>{});
   mode="wait";isEngine=host;expected=exp;G=null;window.__code=code;render();
   try{NR=await room.join(code)}catch(e){UI.note="進不了房間，請再試一次";toMenu();return}
-  NR.presence({nick:String(opt.nick).slice(0,10),t:Date.now(),host:!!host}).catch(()=>{});
+  NR.presence({nick:String(opt.nick).slice(0,10),t:Date.now(),host:!!host,uid:myUid()}).catch(()=>{});
   NR.on("st",onState);NR.on("act",onAct);NR.onPeers(onRoomPeers);
   if(host&&exp)startTimer=setTimeout(hostStart,8000);
   if(!host)joinWarn=setTimeout(()=>{if(mode==="wait"&&!roomPeers().some(p=>p.presence.host))UI.note="這個房號現在沒有人開房，確認一下房號";render()},6000);
   render()}
+const myUid=()=>AUTH.st==="ok"?(AUTH.admin?"admin":String(AUTH.name).toLowerCase()):"";
 const roomPeers=()=>NR?NR.peers().filter(p=>p.kind==="viewer"&&p.presence&&typeof p.presence.nick==="string"):[];
 function onRoomPeers(ch){
   if(mode==="wait"){if(isEngine&&expected&&expected.every(x=>roomPeers().some(p=>p.peer===x)))hostStart();render();return}
   if(mode!=="online"||!G)return;
   if(isEngine){let ch2=false;
-    for(const l of ch.left){const i=G.seats.findIndex(s=>s.peer===l.peer);if(i<0)continue;
-      G.seats[i]={kind:"ai",nick:String(G.seats[i].nick)+"（斷線，電腦代打）"};ch2=true;
+    const here=new Set(NR.peers().map(p=>p.peer));
+    for(const l of ch.left){const i=G.seats.findIndex(s=>s.peer===l.peer&&s.kind==="human");if(i<0)continue;
+      const o=G.seats[i];G.seats[i]={kind:"ai",nick:String(o.nick)+"（斷線，電腦代打）",nick0:o.nick,uid:o.uid,away:true};ch2=true;
       if(pend&&pend.seat===i)resolvePend(pend.id,autoAns(i,pend.o))}
+    G.seats.forEach((o,i)=>{if(!o.uid||o.peer===myPeer||(!o.away&&here.has(o.peer)))return;
+      const c=NR.peers().find(p=>p.peer!==myPeer&&p.presence&&String(p.presence.uid||"")===o.uid&&!G.seats.some(x=>x.peer===p.peer));
+      if(c){G.seats[i]={kind:"human",nick:String(o.nick0||o.nick).slice(0,10),peer:c.peer,uid:o.uid};ch2=true}});
     if(ch2||ch.joined.length)publish()}
   else if(ch.left.some(p=>p.peer===G.hostPeer)){UI.gone=true;render()}}
 function hostStart(){
   if(mode!=="wait"||!isEngine)return;clearTimeout(startTimer);
   const ps=roomPeers().sort((a,b)=>(b.peer===myPeer)-(a.peer===myPeer)||(a.presence.t-b.presence.t)).slice(0,4);
-  const seats=ps.map(p=>({kind:"human",nick:String(p.presence.nick).slice(0,10)||"玩家",peer:p.peer}));
+  const seats=ps.map(p=>({kind:"human",nick:String(p.presence.nick).slice(0,10)||"玩家",peer:p.peer,uid:String(p.presence.uid||"").slice(0,40)}));
   let k=0;while(seats.length<4)seats.push({kind:"ai",nick:"電腦"+AIN[k++]});
   G={mode:"online",code:window.__code,hostPeer:myPeer,seats,scores:[0,0,0,0],dealer:0,round:0,base:opt.base,force:!!opt.forceGP,v:0};
   mode="online";me=seats.findIndex(s=>s.peer===myPeer);
@@ -616,7 +621,7 @@ function renderGame(){
   $("acts").innerHTML=mine&&UI.sentId!==P.id?(P.kind==="ask"?P.opts.map((o,i)=>`<button data-a="ans-${esc(o[0])}" class="${i?"no":""}">${esc(o[1])}</button>`).join(""):
     `<button data-a="hint" class="no">提示</button>${UI.sel!=null?`<button data-a="out">打出 ${nm(UI.sel)}</button>`:""}`):"";
   const h=$("hand");h.classList.toggle("pick",!!pick);
-  if(me<0){h.innerHTML=`<div class="note">房間已滿，你在觀戰。</div>`}
+  if(me<0){h.innerHTML=`<div class="note">你沒有座位，在旁邊觀戰。如果你剛剛重新整理或換了瀏覽器，用同一個帳號再進一次房間，就會回到原本的座位。</div>`}
   else{h.innerHTML=(G.open[me].length?`<div class="g open">${G.open[me].map(i=>card(i,"lock")+card(i,"lock")).join("")}</div>`:"")+groupsHTML(G.hands[me],"mine");
     if(pick){const L=legal(G.hands[me]);for(const k of h.querySelectorAll(".k.mine"))if(!L.includes(cid(k)))k.classList.add("dim")}}
   let info=me<0?"":`<span>你的金額 <b>${G.scores[me].toLocaleString("zh-TW")} 元</b>${G.dealer===me?"・莊":""}</span>`;
