@@ -400,8 +400,8 @@ function win(q,c,type,from){
 
 /* ---- 單機 ---- */
 function startSingle(){
-  stopAll();mode="single";isEngine=true;me=0;myPeer="local";
-  G={mode:"single",seats:[{kind:"human",nick:"你",peer:"local"},...AIN.slice(0,3).map(n=>({kind:"ai",nick:n}))],
+  stopAll();mode="single";isEngine=true;me=0;myPeer=TAB;
+  G={mode:"single",seats:[{kind:"human",nick:"你",peer:TAB},...AIN.slice(0,3).map(n=>({kind:"ai",nick:n}))],
     scores:S.scores.slice(),dealer:S.dealer,round:S.round,base:opt.base,force:!!opt.forceGP,v:0};
   newRound()}
 function stopAll(){tok++;clearTimeout(autoNext);clearTimeout(startTimer);clearInterval(beat);clearInterval(qTimer);clearTimeout(joinWarn);
