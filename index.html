@@ -476,13 +476,17 @@ function onRoomPeers(ch){
     G.seats.forEach((o,i)=>{if(!o.uid||o.peer===myPeer||(!o.away&&here.has(o.peer)))return;
       const c=NR.peers().find(p=>p.peer!==myPeer&&p.presence&&String(p.presence.uid||"")===o.uid&&!G.seats.some(x=>x.peer===p.peer));
       if(c){G.seats[i]={kind:"human",nick:String(o.nick0||o.nick).slice(0,10),peer:c.peer,uid:o.uid};ch2=true}});
+    for(const p of NR.peers()){if(p.peer===myPeer||!p.presence||typeof p.presence.nick!=="string"||G.seats.some(x=>x.peer===p.peer))continue;
+      const uid=String(p.presence.uid||"");if(uid&&G.seats.some(x=>x.uid===uid&&x.away))continue;
+      const i=G.seats.findIndex(x=>x.kind==="ai"&&x.fill);if(i<0)break;
+      G.seats[i]={kind:"human",nick:String(p.presence.nick).slice(0,10)||"玩家",peer:p.peer,uid};ch2=true}
     if(ch2||ch.joined.length)publish()}
   else if(ch.left.some(p=>p.peer===G.hostPeer)){UI.gone=true;render()}}
 function hostStart(){
   if(mode!=="wait"||!isEngine)return;clearTimeout(startTimer);
   const ps=roomPeers().sort((a,b)=>(b.peer===myPeer)-(a.peer===myPeer)||(a.presence.t-b.presence.t)).slice(0,4);
   const seats=ps.map(p=>({kind:"human",nick:String(p.presence.nick).slice(0,10)||"玩家",peer:p.peer,uid:String(p.presence.uid||"").slice(0,40)}));
-  let k=0;while(seats.length<4)seats.push({kind:"ai",nick:"電腦"+AIN[k++]});
+  let k=0;while(seats.length<4)seats.push({kind:"ai",nick:AIN[k++],fill:true});
   G={mode:"online",code:window.__code,hostPeer:myPeer,seats,scores:[0,0,0,0],dealer:0,round:0,base:opt.base,force:!!opt.forceGP,v:0};
   mode="online";me=seats.findIndex(s=>s.peer===myPeer);
   beat=setInterval(()=>{if(NR&&G)NR.emit("st",G).catch(()=>{})},10000);
@@ -612,7 +616,7 @@ function renderGame(){
   const pick=mine&&P.kind==="pick"&&UI.sentId!==P.id;
   $("tinfo").textContent=`${G.mode==="online"?(String(G.code).startsWith("m-")?"隨機連線":"房號 "+String(G.code).replace("room-","")):"單機"}・第 ${G.round} 局・底 ${G.base} 元・牌堆剩 ${G.pile.length} 張`;
   $("meBtns").innerHTML=mode==="single"?`<button data-a="pause">暫停</button><button data-a="menu">重來</button><button data-a="tomenu">主選單</button>`:`<button data-a="leave">回主選單</button>`;
-  $("opps").innerHTML=[3,2,1].map(r=>{const p=(my+r)%4,n=G.hands[p].length;return`<div class="op ${G.turn===p&&!G.result?"on":""}"><b>${esc(nameOf(p))}</b>${G.dealer===p?'<span class="d">莊</span>':""}<br>${REL[r]}・${n} 張<br><span class="${G.scores[p]>=0?"":"dn"}">${G.scores[p].toLocaleString("zh-TW")} 元</span>${G.open[p].length?`<div class="opn">${G.open[p].map(i=>card(i,"sm")+card(i,"sm")).join("")}</div>`:""}<div class="back">${"<i></i>".repeat(Math.min(n,14))}</div></div>`}).join("");
+  $("opps").innerHTML=[3,2,1].map(r=>{const p=(my+r)%4,n=G.hands[p].length;return`<div class="op ${G.turn===p&&!G.result?"on":""}"><b>${esc(nameOf(p))}</b>${G.mode==="online"&&G.seats[p].kind==="ai"?'<span class="d" style="background:#c9ae92">電腦</span>':""}${G.dealer===p?'<span class="d">莊</span>':""}<br>${REL[r]}・${n} 張<br><span class="${G.scores[p]>=0?"":"dn"}">${G.scores[p].toLocaleString("zh-TW")} 元</span>${G.open[p].length?`<div class="opn">${G.open[p].map(i=>card(i,"sm")+card(i,"sm")).join("")}</div>`:""}<div class="back">${"<i></i>".repeat(Math.min(n,14))}</div></div>`}).join("");
   const show=G.flip?{c:G.flip.c,t:`${esc(nameOf(G.flip.by))}翻出`}:G.last?{c:G.last.c,t:`${esc(nameOf(G.last.by))}打出`}:null;
   $("table").innerHTML=`<div class="pile"><i></i><i></i><i></i><b>${G.pile.length}</b></div>
    <div class="mid">${show?`${card(show.c,"big pop")}<div class="cap">${show.t}<b>${nm(show.c)}</b></div>`:`<div class="cap">${esc(nameOf(G.dealer))}當莊，先打一張</div>`}</div>
@@ -621,7 +625,7 @@ function renderGame(){
   $("acts").innerHTML=mine&&UI.sentId!==P.id?(P.kind==="ask"?P.opts.map((o,i)=>`<button data-a="ans-${esc(o[0])}" class="${i?"no":""}">${esc(o[1])}</button>`).join(""):
     `<button data-a="hint" class="no">提示</button>${UI.sel!=null?`<button data-a="out">打出 ${nm(UI.sel)}</button>`:""}`):"";
   const h=$("hand");h.classList.toggle("pick",!!pick);
-  if(me<0){h.innerHTML=`<div class="note">你沒有座位，在旁邊觀戰。如果你剛剛重新整理或換了瀏覽器，用同一個帳號再進一次房間，就會回到原本的座位。</div>`}
+  if(me<0){h.innerHTML=`<div class="note">你現在在旁邊觀戰。桌上有電腦代打的空位時，會自動讓你接手；斷線重進的話，用同一個帳號再進一次房間就會回到原本的座位。</div>`}
   else{h.innerHTML=(G.open[me].length?`<div class="g open">${G.open[me].map(i=>card(i,"lock")+card(i,"lock")).join("")}</div>`:"")+groupsHTML(G.hands[me],"mine");
     if(pick){const L=legal(G.hands[me]);for(const k of h.querySelectorAll(".k.mine"))if(!L.includes(cid(k)))k.classList.add("dim")}}
   let info=me<0?"":`<span>你的金額 <b>${G.scores[me].toLocaleString("zh-TW")} 元</b>${G.dealer===me?"・莊":""}</span>`;
