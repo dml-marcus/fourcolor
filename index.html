@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四色牌</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 廟口牌桌，熱鬧但好讀
+   IDEA: 一張漆紅木牌桌，四色長牌攤在上面
+   PICTURE: 中央翻出的牌放大，自己的手牌照組合排好
+   COLOUR/TYPE: 深漆紅木底、米色字，牌面用黃紅綠白四色；Noto Serif TC 牌字
+   LAYOUT: 對手一排、桌心、動作、手牌，由上而下，手機優先 */
+:root{color-scheme:dark;--bg:#2b110d;--felt:#3d1913;--ink:#f6ead6;--mute:#c9ae92;--line:#5a2b21;--gold:#f2c230}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+.wrap{max-width:640px;margin:0 auto;padding:10px max(3vw,10px) 28px}
+button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.k{width:34px;height:62px;border-radius:4px;display:inline-flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9px 0;position:relative;font:900 17px/1 "Noto Serif TC",serif;box-shadow:0 2px 0 #0006,0 0 0 1px #0003;flex:none;transition:transform .15s}
+.k::before{content:"";position:absolute;inset:3px;border:1.5px solid currentColor;border-top-width:5px;border-bottom-width:5px;border-radius:2px;opacity:.9}
+.k b{position:relative;font-weight:900;color:inherit!important;font-size:inherit!important;display:block}.k b.f{transform:rotate(180deg)}
+.k s{text-decoration:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:.55em;font-weight:400}
+.c0{background:#f7e548;color:#b5321c}.c1{background:#ea7b2c;color:#1d120a}.c2{background:#45a84c;color:#0f1f10}.c3{background:#fbf9f3;color:#1b1b1b}
+.k.big{width:54px;height:98px;font-size:27px;padding:14px 0;border-radius:6px}.k.big::before{inset:4px;border-width:7px 2px}
+.k.sm{width:22px;height:40px;font-size:11px;padding:5px 0;border-radius:3px}.k.sm::before{inset:2px;border-width:3px 1px}.k.sm s{display:none}
+
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+<style>
+.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top h1{font:900 26px/1.1 "Noto Serif TC",serif;margin:0}
+.top span{color:var(--mute);font-size:14px}
+.snd{margin-left:auto;min-height:36px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:14px;padding:0 12px}
+.opps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.op{background:var(--felt);border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.35}
+.op.on{border-color:var(--gold);box-shadow:0 0 0 2px #f2c23033}
+.op b{font-size:15px}.op .d{background:var(--gold);color:#3a2600;border-radius:4px;padding:0 4px;font-size:11px;margin-left:4px}
+.op .back{display:flex;margin-top:3px}.op .back i{width:7px;height:14px;background:#7a3326;border-radius:2px;margin-right:-2px;border:1px solid #2b110d}
+</style>
+<style>
+.me{display:flex;align-items:center;gap:10px;margin-top:10px;background:var(--felt);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px 8px 14px}
+.me .lab{font-size:13px;color:var(--mute);line-height:1.2}
+.me .amt{font:900 clamp(26px,8vw,34px)/1.1 "Noto Serif TC",serif;white-space:nowrap}
+.me .amt.dn{color:#ff8a7a}.me .amt.up{color:#8fe0a4}
+.me .btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.me button{min-height:44px;border-radius:10px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);font-weight:700;padding:0 10px;flex:none;font-size:15px}
+.sheet .opt{background:#2a1a12}.sheet .opt.ghost{background:transparent;color:#2a1a12;border:1.5px solid #cdbba3}
+</style>
+<header class="top"><h1>四色牌</h1><span id="tinfo"></span><button class="snd" data-a="sound" id="sndBtn"></button></header>
+<style>
+.view[hidden]{display:none!important}
+.hero{margin-top:14px;background:radial-gradient(120% 90% at 50% 30%,#5a2219,#3a1610);border:1.5px solid var(--line);border-radius:20px;padding:22px 18px;display:grid;gap:16px}
+.fan{display:flex;justify-content:center;height:112px;align-items:flex-end}
+.fan .k{margin:0 -6px;transform-origin:50% 120%}
+.hero p{margin:0;color:var(--mute);font-size:15px;text-align:center}
+.field{display:grid;gap:6px;margin-top:16px}
+.field label{font-size:14px;color:var(--mute)}
+.field input{font:inherit;font-size:18px;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--felt);color:var(--ink);padding:0 14px;-webkit-user-select:text;user-select:text}
+.mbtn{display:grid;gap:10px;margin-top:16px}
+.mbtn button{min-height:58px;border-radius:14px;border:0;background:var(--gold);color:#3a2600;font-weight:700;font-size:19px}
+.mbtn button.alt{background:var(--felt);color:var(--ink);border:1.5px solid var(--line)}
+.mbtn button:disabled{opacity:.4;cursor:not-allowed}
+.joinrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.joinrow input{font:inherit;font-size:20px;letter-spacing:.2em;min-height:58px;border-radius:14px;border:1.5px solid var(--line);background:var(--felt);color:var(--ink);padding:0 14px;text-align:center;-webkit-user-select:text;user-select:text}
+.joinrow button{min-height:58px;padding:0 22px}
+.sect{margin:22px 0 0;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:10px}
+.sect::after{content:"";flex:1;border-top:1px dashed var(--line)}
+.note{font-size:13px;color:var(--mute);margin-top:8px;line-height:1.5}
+.code{font:900 clamp(48px,16vw,72px)/1 "Noto Serif TC",serif;letter-spacing:.12em;text-align:center;color:var(--gold);margin:8px 0}
+.plist{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.plist li{background:var(--felt);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;font-size:17px}
+.plist li span{color:var(--mute);font-size:14px;white-space:nowrap}
+.plist li.empty{border-style:dashed;color:var(--mute)}
+.wtitle{font:900 26px/1.2 "Noto Serif TC",serif;margin:18px 0 4px}
+</style>
+<style>
+.acct{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--mute)}
+.acct b{color:var(--ink)}
+.acct button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:0 12px;font-size:14px}
+.acct button.gold{border-color:var(--gold);color:var(--gold);font-weight:700}
+.err{color:#ff9a8a;font-size:15px;min-height:22px;margin-top:10px}
+.adm{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.adm li{background:var(--felt);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.adm .top2{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.adm .nm{font-weight:700;font-size:18px}.adm .pw{font-family:ui-monospace,Menlo,monospace;font-size:16px;color:var(--gold);letter-spacing:.06em}
+.adm .nrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.adm input,.newacct input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%;-webkit-user-select:text;user-select:text}
+.adm .btns2{display:flex;gap:6px;flex-wrap:wrap}
+.adm .btns2 button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:0 12px;font-size:14px}
+.adm .btns2 button.danger{border-color:#c0392b;color:#ff9a8a}
+.newacct{background:var(--felt);border:1.5px solid var(--gold);border-radius:14px;padding:14px;display:grid;gap:10px;margin-top:14px}
+.newacct .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.newacct .g3{grid-template-columns:minmax(0,1fr)}}
+.newacct label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.newacct button{min-height:50px;border-radius:12px;border:0;background:var(--gold);color:#3a2600;font-weight:700;font-size:17px}
+.okmsg{font-size:15px;color:#8fe0a4;min-height:22px}
+</style>
+<section class="view" id="loginView" hidden>
+  <div class="wtitle">登入</div>
+  <div class="note" id="lgNote">請輸入管理員給你的帳號和密碼。</div>
+  <div class="field"><label for="lgName">帳號</label><input id="lgName" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+  <div class="field"><label for="lgPw">密碼</label><input id="lgPw" type="password" autocomplete="current-password" autocapitalize="off"></div>
+  <div class="err" id="lgErr" aria-live="polite"></div>
+  <div class="mbtn"><button data-a="login" id="bLogin">登入</button></div>
+</section>
+
+<section class="view" id="adminView" hidden>
+  <div class="wtitle">後台管理</div>
+  <div class="note">新增帳號後，把帳號和密碼給玩家。暱稱玩家可以自己改，你在這裡改也可以。刪除或重設密碼後，舊的登入會立刻失效。</div>
+  <div class="newacct">
+    <div class="g3">
+      <label>帳號<input id="adName" autocapitalize="off" spellcheck="false" placeholder="例如 ming"></label>
+      <label>密碼<input id="adPw" autocapitalize="off" spellcheck="false"></label>
+      <label>暱稱（可空白）<input id="adNick" maxlength="10" placeholder="預設和帳號一樣"></label>
+    </div>
+    <button data-a="admCreate">新增帳號</button>
+    <div class="okmsg" id="admMsg" aria-live="polite"></div>
+  </div>
+  <div class="sect" id="admCount">玩家帳號</div>
+  <ul class="adm" id="admList"></ul>
+  <div class="mbtn"><button data-a="tomenu" class="alt">回主選單</button></div>
+</section>
+
+<section class="view" id="menuView">
+  <div class="hero">
+    <div class="fan" id="fan"></div>
+    <p>四對胡牌，黃紅綠白四色長牌</p>
+  </div>
+  <div class="acct" id="acct"></div>
+  <div class="field"><label for="nick">你的暱稱（連線時別人看到的名字）</label><input id="nick" maxlength="10" autocomplete="off"></div>
+  <div class="mbtn"><button data-a="single">單機遊戲（和電腦玩）</button></div>
+  <div class="sect">連線遊戲</div>
+  <div class="mbtn">
+    <button data-a="random" class="alt" id="bRandom">隨機配對</button>
+    <button data-a="create" class="alt" id="bCreate">開新房間（拿房號給朋友）</button>
+    <div class="joinrow"><input id="codeIn" inputmode="numeric" maxlength="4" placeholder="房號" aria-label="輸入四位數房號"><button data-a="joinCode" class="alt" id="bJoin">加入</button></div>
+  </div>
+  <div class="note" id="netNote">連線檢查中…</div>
+  <div class="note">單機和連線的金額分開算：單機的金額會記在這支手機上，連線的金額每個房間都從 0 開始。</div>
+</section>
+
+<section class="view" id="waitView" hidden>
+  <div class="wtitle" id="wTitle"></div>
+  <div class="note" id="wSub"></div>
+  <div class="code" id="wCode"></div>
+  <ul class="plist" id="wList"></ul>
+  <div class="mbtn" id="wBtns"></div>
+</section>
+
+<section class="view" id="gameView" hidden>
+<div class="me"><div><div class="lab" id="myLab">你的金額</div><div class="amt" id="myAmt"></div></div><div class="btns" id="meBtns"></div></div>
+<section class="opps" id="opps"></section>
+<style>
+.table{margin-top:10px;background:radial-gradient(120% 90% at 50% 40%,#5a2219,#3a1610);border-radius:18px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;min-height:150px;border:1.5px solid var(--line)}
+.pile{position:relative;width:56px;height:86px}
+.pile i{position:absolute;inset:0;border-radius:9px;background:#7a3326;border:1px solid #2b110d;box-shadow:0 2px 0 #0006}
+.pile i:nth-child(2){transform:translate(3px,-3px)}.pile i:nth-child(3){transform:translate(6px,-6px)}
+.pile b{position:absolute;inset:0;transform:translate(6px,-6px);display:grid;place-items:center;font:700 18px "Noto Serif TC",serif}
+.pile{justify-self:start}.mid{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.mid .cap{font-size:14px;color:var(--mute)}.mid .cap b{display:block;color:var(--ink);font-size:16px}
+.dead{grid-column:1/-1;display:flex;gap:3px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+.pop{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.6) rotate(-8deg);opacity:0}}
+</style>
+<section class="table" id="table"></section>
+<style>
+.msg{margin:12px 0 8px;font-weight:700;font-size:17px;min-height:26px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;min-height:0}
+.acts button{flex:1 1 120px;min-height:48px;border-radius:12px;border:0;background:var(--gold);color:#3a2600;font-weight:700;font-size:17px}
+.acts button.no{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.hand{display:flex;flex-wrap:wrap;gap:10px 12px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.g{display:flex;gap:2px;align-items:flex-end;position:relative;padding-top:10px}
+.g.loose{padding:10px 6px 4px;border:1.5px dashed #c9ae9266;border-radius:8px}
+.g.open{padding:10px 6px 4px;border:1.5px solid #f2c23077;border-radius:8px}.g.open::before{content:"已揭露";position:absolute;top:-10px;left:6px;font-size:11px;color:var(--gold);background:var(--bg);padding:0 4px}.k.dim{opacity:.3}
+.op .opn{display:flex;flex-wrap:wrap;gap:1px;margin-top:4px}
+.g.loose::before{content:"散牌";position:absolute;top:-10px;left:6px;font-size:11px;color:var(--mute);background:var(--bg);padding:0 4px}
+.hand.pick .k{cursor:pointer}.k.sel{transform:translateY(-10px);outline:3px solid #fff;outline-offset:1px}
+.info{margin-top:12px;font-size:14px;color:var(--mute);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.info b{color:var(--ink)}
+.strat{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:14px;color:var(--mute)}
+.strat span{width:100%}
+.strat button{flex:1 1 0;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:15px;white-space:nowrap;padding:0 6px}
+.strat button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#3a2600;font-weight:700}
+</style>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="acts" id="acts"></div>
+<section class="hand" id="hand"></section>
+<div class="info" id="info"></div>
+<div class="strat" id="strat"></div>
+</section>
+<style>
+details{margin-top:22px;background:var(--felt);border-radius:12px;padding:10px 14px;border:1.5px solid var(--line)}
+summary{font-weight:700;cursor:pointer;min-height:32px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center;margin:10px 0}
+.set input[type=number],.set select{font:inherit;font-size:16px;width:110px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--gold)}
+details p,details li{font-size:14px;color:var(--mute)}details ul{padding-left:18px;margin:6px 0}
+.reset{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:0 16px}
+</style>
+<details><summary>規則與設定</summary>
+<div class="set">
+<label for="oBase">底（元）。連線時用房主的設定</label><input id="oBase" type="number" min="1" inputmode="numeric">
+<label for="oForce">手上單張的將帥兵卒一定要先打</label><input id="oForce" type="checkbox">
+<label for="oSpeed">單機電腦出牌速度</label><select id="oSpeed"><option value="0.6">慢</option><option value="1">正常</option><option value="2">快</option></select>
+</div>
+<ul>
+<ul>
+<li>112 張：黃、紅用帥仕相俥傌炮兵，綠、白用將士象車馬包卒，每種各 4 張。莊家 8 張、其他人 7 張，莊家先丟一張。</li>
+<li>輪到你就翻牌堆一張：能胡就胡（自己翻＝自摸，別人翻＝牌堆胡）；一開始拿到的牌不能換：翻出或打出的牌，只有手上有一張落單的同色同字牌、能湊成新的一對才能吃進來（已經成對的不能再收）（對子要揭露），再打出一張不要的牌；湊不成對就直接打出去。能吃就一定要吃，不能跳過：沒人胡的話，從翻牌或出牌的人開始照順序，第一個能湊成對的人一定要吃，吃了要打一張，接著由他的下家翻牌。</li>
+<li>胡牌要湊滿四對：手牌加上揭露的對子，再加上胡的那張，每兩張要同色同字（例如兩張紅車）。同樣的牌有 4 張可以算兩對。</li><li>手上有單張的將帥兵卒，要不要強制先打可以在上面設定（預設不強制）。</li><li>收牌湊成的對子要揭露出來，大家都看得到，之後不能拆開打出。</li>
+<li>一色 5 倍、兩色 3 倍、三色 2 倍、四色 0；自摸、沒將帥、沒卒兵各 +1；自摸或牌堆胡再翻 5 張，和手牌一樣的每張 +1。</li>
+<li>放槍由打出那張的人付；自摸或牌堆胡由其他三家各付一份。</li>
+</ul>
+<li>連線時，輪到你決定要在 35 秒內按，超過時間由電腦代打；有人斷線也由電腦接手。</li>
+</ul>
+</details>
+</div>
+<style>
+.ov{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:9}
+.sheet{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+.sheet .k{width:30px;height:56px;font-size:14px;padding:9px 0}.sheet .k::before{border-top-width:4px;border-bottom-width:4px}
+.sheet .row{gap:6px 8px!important}.sheet h2{font-size:26px!important}.sheet .pay{font-size:21px!important}
+.sheet>button:last-child{position:sticky;bottom:-18px;box-shadow:0 -10px 16px #f7efe0}
+.sheet{background:#f7efe0;color:#2a1a12;border-radius:20px;padding:18px;width:min(560px,100%);box-shadow:0 20px 60px #000c;animation:pop .3s ease-out}
+.sheet h2{font:900 30px/1.1 "Noto Serif TC",serif;margin:0 0 4px;color:#b3241b}
+.sheet .sub{color:#6d5747;font-size:14px;margin-bottom:12px}
+.sheet .row{display:flex;flex-wrap:wrap;gap:8px 10px;margin:8px 0}
+.sheet .lbl{font-size:13px;color:#6d5747;margin-top:10px}
+.sheet .k.hit{outline:3px solid #b3241b;outline-offset:2px}.sheet .k.miss{opacity:.35}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chips span{background:#2a1a12;color:#f7efe0;border-radius:99px;padding:2px 10px;font-size:14px;white-space:nowrap}
+.pay{font:900 26px "Noto Serif TC",serif;margin:6px 0}
+.sc{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}.sc td{padding:6px 4px;border-top:1px solid #e3d4bd}.sc td:last-child,.sc td:nth-child(2){text-align:right;white-space:nowrap}
+.up{color:#2f7d4a;font-weight:700}.dn{color:#b3241b;font-weight:700}
+.sheet button{width:100%;min-height:52px;border:0;border-radius:14px;background:#b3241b;color:#fff;font-weight:700;font-size:18px;margin-top:14px}
+</style>
+<div id="ov"></div>
+
+<script>
+{
+const RN=["將","士","象","車","馬","包","卒"],RNR=["帥","仕","相","俥","傌","炮","兵"],CN=["黃","紅","綠","白"],AIN=["阿伯","大姐","阿叔","阿姨"],REL=["","下家","對家","上家"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opt={base:20,speed:1,strat:"pair",nick:""};
+const S={scores:[0,0,0,0],round:0,dealer:0};
+try{const v=JSON.parse(localStorage.getItem("sise-game")||"null");if(v){Object.assign(opt,v.opt);Object.assign(S,v.S)}}catch(e){}
+if(!opt.nick)opt.nick="玩家"+(10+Math.random()*90|0);
+const save=()=>{try{localStorage.setItem("sise-game",JSON.stringify({opt,S}))}catch(e){}};
+
+let G=null,me=0,mode="menu",isEngine=false,tok=0,lastFx=0;
+let UI={sel:null,note:"",menu:false,gone:false,sentId:0};
+let room=null,NR=null,myPeer=null,netOK=null,qT0=0,qTimer=null,startTimer=null,beat=null,autoNext=null,expected=null,pend=null,pendSeq=0,joinWarn=null;
+
+const ci=i=>Math.max(0,Math.min(27,i|0));
+const rn=i=>((ci(i)/7|0)<2?RNR:RN)[ci(i)%7];
+const nm=i=>CN[ci(i)/7|0]+rn(i);
+const card=(i,cls="")=>{i=ci(i);return`<span class="k c${i/7|0} ${cls}" data-id="${i}" title="${nm(i)}"><b>${rn(i)}</b>${i%7===0?"<s>◎</s>":""}<b class="f">${rn(i)}</b></span>`};
+const cid=k=>+k.dataset.id;
+const next=p=>(p+1)%4,seq=p=>[p,next(p),next(next(p)),next(next(next(p)))];
+let paused=false,resumeQ=[];
+const sleep=async ms=>{await new Promise(r=>setTimeout(r,ms/(mode==="single"?opt.speed:1)));while(paused)await new Promise(r=>resumeQ.push(r))};
+const fmt=n=>(n>0?"+":"")+n.toLocaleString("zh-TW");
+const nameOf=p=>p===me?"你":(G&&G.seats[p]?String(G.seats[p].nick):"");
+const fmtMsg=s=>String(s||"").replace(/@([0-3])/g,(_,d)=>nameOf(+d));
+
+/* ---- 牌型判斷 ---- */
+/* ---- 牌型判斷 ---- */
+let memo=new Map();
+function meldsFor(i){return[[i,i]]}
+function fits(m,cnt){const n={};for(const x of m)n[x]=(n[x]||0)+1;for(const x in n)if(cnt[x]<n[x])return false;return true}
+const toCnt=a=>{const c=new Array(28).fill(0);for(const x of a)c[x]++;return c};
+function best(cnt){
+  const i=cnt.findIndex(x=>x>0);if(i<0)return{left:0,m:[],r:[]};
+  const key=cnt.join("");const h=memo.get(key);if(h)return h;
+  cnt[i]--;let s=best(cnt);cnt[i]++;
+  let res={left:s.left+1,m:s.m,r:[i,...s.r]};
+  for(const m of meldsFor(i)){if(!fits(m,cnt))continue;
+    for(const x of m)cnt[x]--;s=best(cnt);for(const x of m)cnt[x]++;
+    if(s.left<res.left)res={left:s.left,m:[m,...s.m],r:s.r};if(res.left===0)break}
+  if(memo.size>250000)memo.clear();memo.set(key,res);return res}
+const isWin=a=>best(toCnt(a)).left===0;
+function formsMeld(c,hand){return toCnt(hand)[c]%2===1}
+const isGP=i=>i%7===0||i%7===6;
+function legal(hand){const c=toCnt(hand),u=[...new Set(hand)];if(!(G&&G.force))return u;const f=u.filter(i=>isGP(i)&&c[i]%2===1);return f.length?f:u}
+const mustEat=(h,c)=>toCnt(h)[c]%2===1;
+let ac=null,nbuf=null;
+function actx(){try{if(!ac){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();nbuf=ac.createBuffer(1,ac.sampleRate*.4,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(ac.state!=="running")ac.resume().catch(()=>{});unlockEl()}catch(e){ac=null}return ac}
+let sil=null;
+function unlockEl(){try{if(!sil){const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  sil=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"})));sil.loop=true;sil.setAttribute("playsinline","");sil.volume=0.01}
+  if(sil.paused){const p=sil.play();if(p)p.catch(()=>{})}}catch(e){}}
+function noise(a,t,dur,f,g,type="bandpass"){const s=a.createBufferSource(),fl=a.createBiquadFilter(),v=a.createGain();s.buffer=nbuf;fl.type=type;fl.frequency.value=f;fl.Q.value=.8;
+  v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl).connect(v).connect(a.destination);s.start(t);s.stop(t+dur+.02)}
+function tone(a,t,f,dur,g,type="sine"){const o=a.createOscillator(),v=a.createGain();o.type=type;o.frequency.value=f;
+  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+.01);v.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(v).connect(a.destination);o.start(t);o.stop(t+dur+.02)}
+function snd(k){if(opt.sound===false)return;const a=actx();if(!a)return;const t=a.currentTime+.01;
+  if(k==="slap"){noise(a,t,.09,1600,1);tone(a,t,120,.09,.5,"triangle")}
+  else if(k==="flip"){noise(a,t,.16,4500,.45,"highpass");noise(a,t+.05,.07,2200,.5)}
+  else if(k==="take"){noise(a,t,.05,2600,.7);noise(a,t+.09,.05,2600,.7)}
+  else if(k==="tap"){noise(a,t,.03,3500,.35)}
+  else if(k==="win")[523,659,784,1047].forEach((f,i)=>tone(a,t+i*.11,f,.45,.25,"triangle"));
+  else if(k==="lose")[392,311,262].forEach((f,i)=>tone(a,t+i*.16,f,.4,.2,"triangle"));
+  else if(k==="draw")tone(a,t,330,.5,.18,"triangle")}
+function takeCard(t,c){fx("take");const h=G.hands[t],k=h.indexOf(c);if(k>=0){h.splice(k,1);G.open[t].push(c)}else h.push(c)}
+const STRAT={pair:"湊對優先",color:"斷色優先",gp:"斷將兵卒優先"};
+function stratDiscard(hand,open){let bc=1e9,bs=[];
+  for(const d of legal(hand)){const h=hand.slice();h.splice(h.indexOf(d),1);const all=[...h,...open,...open];
+    let cost=best(toCnt(h)).left;
+    if(opt.strat==="color"){const n=[0,0,0,0];for(const x of all)n[x/7|0]++;cost+=1.2*(all.length-Math.max(...n))}
+    if(opt.strat==="gp")cost+=1.2*h.filter(isGP).length;
+    if(cost<bc-1e-9){bc=cost;bs=[d]}else if(Math.abs(cost-bc)<1e-9)bs.push(d)}
+  return bs[Math.random()*bs.length|0]}
+function bestDiscard(hand){let bl=99,bs=[];for(const d of legal(hand)){const h=hand.slice();h.splice(h.indexOf(d),1);const l=best(toCnt(h)).left;if(l<bl){bl=l;bs=[d]}else if(l===bl)bs.push(d)}
+  return{d:bs[Math.random()*bs.length|0],left:bl}}
+function aiTake(hand,c){if(!formsMeld(c,hand))return false;return bestDiscard([...hand,c]).left<best(toCnt(hand)).left}
+const waits=hand=>[...Array(28).keys()].filter(i=>toCnt(hand)[i]<4&&isWin([...hand,i]));
+
+/* ---- 算分 ---- */
+function score(hand,type){
+  const cols=new Set(hand.map(i=>i/7|0)).size,bm=[0,5,3,2,0][cols];
+  const parts=[[["","一色","兩色","三色","四色"][cols],bm]];
+  const flips=type==="dis"?[]:G.pile.slice(-5).reverse();const hits=flips.map(f=>hand.includes(f));
+  if(bm>0){if(type==="self")parts.push(["自摸",1]);
+    if(!hand.some(i=>i%7===0))parts.push(["沒有將帥",1]);
+    if(!hand.some(i=>i%7===6))parts.push(["沒有卒兵",1]);
+    const n=hits.filter(Boolean).length;if(n)parts.push([`翻中 ${n} 張`,n])}
+  return{m:bm?parts.reduce((a,p)=>a+p[1],0):0,parts,flips,hits}}
+
+
+/* ---- 流程：決定（真人等回覆，連線時逾時代打） ---- */
+const isHuman=p=>G.seats[p].kind==="human";
+function fx(k){G.fx={n:(G.fx?G.fx.n:0)+1,k};lastFx=G.fx.n;playFx(k)}
+function playFx(k){if(k==="end"){const d=G.result&&G.result.delta;snd(me>=0&&d?(d[me]>0?"win":d[me]<0?"lose":"draw"):"draw")}else snd(k)}
+function publish(){G.v=(G.v||0)+1;render();if(mode==="online"&&isEngine&&NR)NR.emit("st",G).catch(()=>{})}
+function waitPend(p,o){
+  const id=++pendSeq;G.pending=Object.assign({seat:p,id},o);publish();
+  return new Promise(res=>{pend={id,seat:p,res,o};
+    if(mode==="online"&&G.seats[p].peer!==myPeer)pend.timer=setTimeout(()=>resolvePend(id,autoAns(p,o)),35000)})
+  .then(v=>{G.pending=null;return v})}
+function resolvePend(id,v){if(!pend||pend.id!==id)return;clearTimeout(pend.timer);const r=pend.res;pend=null;r(v)}
+function validAns(p,o,v){return o.kind==="ask"?o.opts.some(x=>x[0]===v):Number.isInteger(v)&&legal(G.hands[p]).includes(v)}
+function autoAns(p,o){if(o.kind==="pick")return bestDiscard(G.hands[p]).d;const k=o.opts.map(x=>x[0]);return k.includes("hu")?"hu":k.includes("no")?"no":k[0]}
+const decide=(p,opts,msg)=>waitPend(p,{kind:"ask",opts,msg});
+const pickDiscard=p=>waitPend(p,{kind:"pick",msg:"點一張牌選取，再點一次打出"});
+
+function newRound(){
+  const t=++tok;clearTimeout(autoNext);
+  const deck=[];for(let i=0;i<28;i++)for(let k=0;k<4;k++)deck.push(i);
+  for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+  Object.assign(G,{round:G.round+1,hands:[[],[],[],[]],open:[[],[],[],[]],pile:deck,dead:[],flip:null,last:null,turn:G.dealer,msg:"",pending:null,result:null});
+  for(const p of seq(G.dealer))G.hands[p]=G.pile.splice(0,p===G.dealer?8:7);
+  UI.sel=null;UI.note="";publish();
+  play(t).catch(e=>{if(e!=="stop")console.error(e)})}
+function finishRound(){
+  if(mode==="single"){S.scores=G.scores.slice();S.dealer=G.dealer;S.round=G.round;save()}
+  publish();
+  if(mode==="online")autoNext=setTimeout(()=>{if(mode==="online"&&isEngine&&G.result)newRound()},15000)}
+async function play(t){
+  const chk=()=>{if(t!==tok)throw"stop"};
+  await sleep(500);chk();
+  let r=await discard(G.dealer,chk);if(r===true)return;
+  let p=next(r);
+  while(G.pile.length){r=await flip(p,chk);if(r===true)return;p=next(r)}
+  G.result={draw:true};G.dealer=next(G.dealer);fx("draw");finishRound()}
+async function offer(c,from,chk,verb){
+  for(const q of seq(from).slice(1)){
+    if(!formsMeld(c,G.hands[q]))continue;
+    if(isHuman(q)){
+      await decide(q,[["take","吃進來（再打出一張）"]],`@${from}${verb}的 ${nm(c)}，能湊成對一定要吃`);chk();return q}
+    else if(mustEat(G.hands[q],c)||(!isGP(c)&&aiTake(G.hands[q],c)))return q}
+  return -1}
+async function flip(p,chk){
+  G.turn=p;const c=G.pile.pop();G.flip={c,by:p};G.msg=`@${p}翻出 ${nm(c)}`;fx("flip");publish();await sleep(800);chk();
+  for(const q of seq(p)){if(!isWin([...G.hands[q],c]))continue;
+    if(isHuman(q)){const a=await decide(q,[["hu","胡"],["no","不胡"]],`${nm(c)}，你可以胡！`);chk();if(a!=="hu")continue}
+    return win(q,c,q===p?"self":"pile",p)}
+  let t=-1;
+  const solo=G.hands[p].length<=1;
+  if(solo){G.msg=`@${p}手上只剩一張，翻出的 ${nm(c)} 要打出去`;publish();await sleep(700);chk()}
+  else if(isHuman(p)){
+    if(mustEat(G.hands[p],c)){await decide(p,[["take","吃進來（再打出一張）"]],`你翻出 ${nm(c)}，能湊成對一定要吃`);chk();t=p}
+    else if(formsMeld(c,G.hands[p])){const a=await decide(p,[["take","吃進來湊對（再打出一張）"],["no","不要"]],`你翻出 ${nm(c)}，可以跟手牌湊成一對`);chk();if(a==="take")t=p}
+    else{G.msg=`@${p}翻出 ${nm(c)}，湊不成對，直接打出`;publish();await sleep(700);chk()}}
+  else if(mustEat(G.hands[p],c)||aiTake(G.hands[p],c))t=p;
+  if(t<0)t=await offer(c,p,chk,"翻出");
+  if(t>=0){takeCard(t,c);G.flip=null;G.msg=`@${t}收了 ${nm(c)}`;publish();if(!isHuman(t))await sleep(500);chk();return discard(t,chk)}
+  G.dead.push(c);G.flip=null;G.msg=`沒人要 ${nm(c)}`;publish();await sleep(300);chk();return p}
+async function discard(p,chk){
+  G.turn=p;let d;
+  if(isHuman(p)){d=await pickDiscard(p);chk()}
+  else{publish();await sleep(700);chk();d=bestDiscard(G.hands[p]).d}
+  G.hands[p].splice(G.hands[p].indexOf(d),1);G.last={c:d,by:p};G.dead.push(d);G.msg=`@${p}打出 ${nm(d)}`;fx("slap");publish();await sleep(600);chk();
+  for(const q of seq(p).slice(1)){if(!isWin([...G.hands[q],d]))continue;
+    if(isHuman(q)){const a=await decide(q,[["hu","胡"],["no","不胡"]],`@${p}打出 ${nm(d)}，你可以胡！`);chk();if(a!=="hu")continue}
+    G.dead.pop();return win(q,d,"dis",p)}
+  const t=await offer(d,p,chk,"打出");
+  if(t>=0){G.dead.pop();G.last=null;takeCard(t,d);G.msg=`@${t}收了 ${nm(d)}`;publish();if(!isHuman(t))await sleep(500);chk();return discard(t,chk)}
+  return p}
+function win(q,c,type,from){
+  const hand=[...G.hands[q],c,...G.open[q].flatMap(i=>[i,i])],sc=score(hand,type),each=sc.m*G.base,delta=[0,0,0,0];
+  if(each){if(type==="dis"){delta[from]-=each;delta[q]+=each}else for(let p=0;p<4;p++)if(p!==q){delta[p]-=each;delta[q]+=each}}
+  for(let p=0;p<4;p++)G.scores[p]+=delta[p];
+  G.result={q,c,type,from,hand,sc,each,delta};G.dealer=q;G.pending=null;fx("end");finishRound();return true}
+
+/* ---- 單機 ---- */
+function startSingle(){
+  stopAll();mode="single";isEngine=true;me=0;myPeer="local";
+  G={mode:"single",seats:[{kind:"human",nick:"你",peer:"local"},...AIN.slice(0,3).map(n=>({kind:"ai",nick:n}))],
+    scores:S.scores.slice(),dealer:S.dealer,round:S.round,base:opt.base,force:!!opt.forceGP,v:0};
+  newRound()}
+function stopAll(){tok++;clearTimeout(autoNext);clearTimeout(startTimer);clearInterval(beat);clearInterval(qTimer);clearTimeout(joinWarn);
+  if(pend){clearTimeout(pend.timer);pend=null}paused=false;resumeQ.forEach(f=>f());resumeQ=[];UI={sel:null,note:"",menu:false,gone:false,sentId:0}}
+function toMenu(){stopAll();if(NR){NR.leave().catch(()=>{});NR=null}if(room)room.presence({q:null}).catch(()=>{});G=null;mode="menu";isEngine=false;render()}
+
+/* ---- 連線 ---- */
+async function initNet(){
+  if(!window.claude||!window.claude.use){netOK=false;render();return}
+  try{room=await window.claude.use("room")}catch(e){room=null}
+  netOK=!!room;render();if(!room)return;
+  room.onPeers(ch=>{const m=ch.peers.find(p=>p.sameTab);if(m)myPeer=m.peer;if(mode==="queue")render()},()=>{netOK=false;render()});
+  room.on("match",msg=>{const d=msg.data;if(mode!=="queue"||!d||!Array.isArray(d.peers)||typeof d.code!=="string")return;
+    if(!/^m-[a-z0-9]{6,12}$/.test(d.code)||!d.peers.includes(myPeer))return;enterRoom(d.code,false,null)})}
+function startQueue(){
+  if(!room)return;stopAll();mode="queue";qT0=Date.now();
+  room.presence({q:1,t:qT0,nick:opt.nick}).catch(()=>{});
+  qTimer=setInterval(checkQueue,1000);render()}
+function queuePeers(){return room.peers().filter(p=>p.kind==="viewer"&&p.presence&&p.presence.q===1&&typeof p.presence.t==="number")
+  .sort((a,b)=>(a.presence.t-b.presence.t)||(a.peer<b.peer?-1:1))}
+function checkQueue(){
+  if(mode!=="queue")return;const Q=queuePeers();render();
+  if(!Q.length||Q[0].peer!==myPeer)return;
+  if(Q.length>=4||Date.now()-qT0>=30000){
+    const grp=Q.slice(0,4).map(p=>p.peer),code="m-"+Math.random().toString(36).slice(2,10).padEnd(8,"x");
+    room.emit("match",{code,peers:grp}).catch(()=>{});enterRoom(code,true,grp)}}
+async function enterRoom(code,host,exp){
+  stopAll();if(room)room.presence({q:null}).catch(()=>{});
+  mode="wait";isEngine=host;expected=exp;G=null;window.__code=code;render();
+  try{NR=await room.join(code)}catch(e){UI.note="進不了房間，請再試一次";toMenu();return}
+  NR.presence({nick:String(opt.nick).slice(0,10),t:Date.now(),host:!!host}).catch(()=>{});
+  NR.on("st",onState);NR.on("act",onAct);NR.onPeers(onRoomPeers);
+  if(host&&exp)startTimer=setTimeout(hostStart,8000);
+  if(!host)joinWarn=setTimeout(()=>{if(mode==="wait"&&!roomPeers().some(p=>p.presence.host))UI.note="這個房號現在沒有人開房，確認一下房號";render()},6000);
+  render()}
+const roomPeers=()=>NR?NR.peers().filter(p=>p.kind==="viewer"&&p.presence&&typeof p.presence.nick==="string"):[];
+function onRoomPeers(ch){
+  if(mode==="wait"){if(isEngine&&expected&&expected.every(x=>roomPeers().some(p=>p.peer===x)))hostStart();render();return}
+  if(mode!=="online"||!G)return;
+  if(isEngine){let ch2=false;
+    for(const l of ch.left){const i=G.seats.findIndex(s=>s.peer===l.peer);if(i<0)continue;
+      G.seats[i]={kind:"ai",nick:String(G.seats[i].nick)+"（斷線，電腦代打）"};ch2=true;
+      if(pend&&pend.seat===i)resolvePend(pend.id,autoAns(i,pend.o))}
+    if(ch2||ch.joined.length)publish()}
+  else if(ch.left.some(p=>p.peer===G.hostPeer)){UI.gone=true;render()}}
+function hostStart(){
+  if(mode!=="wait"||!isEngine)return;clearTimeout(startTimer);
+  const ps=roomPeers().sort((a,b)=>(b.peer===myPeer)-(a.peer===myPeer)||(a.presence.t-b.presence.t)).slice(0,4);
+  const seats=ps.map(p=>({kind:"human",nick:String(p.presence.nick).slice(0,10)||"玩家",peer:p.peer}));
+  let k=0;while(seats.length<4)seats.push({kind:"ai",nick:"電腦"+AIN[k++]});
+  G={mode:"online",code:window.__code,hostPeer:myPeer,seats,scores:[0,0,0,0],dealer:0,round:0,base:opt.base,force:!!opt.forceGP,v:0};
+  mode="online";me=seats.findIndex(s=>s.peer===myPeer);
+  beat=setInterval(()=>{if(NR&&G)NR.emit("st",G).catch(()=>{})},3000);
+  newRound()}
+function onState(msg){
+  if(isEngine||msg.sameTab)return;const d=msg.data;
+  if(!d||!Array.isArray(d.seats)||d.seats.length!==4||!Array.isArray(d.hands)||d.hostPeer!==msg.peer)return;
+  if(G&&G.hostPeer===d.hostPeer&&(d.v|0)<=(G.v|0))return;
+  clearTimeout(joinWarn);G=d;mode="online";me=G.seats.findIndex(s=>s&&s.peer===myPeer);
+  if(G.pending&&G.pending.id!==UI.sentId)UI.sentId=0;
+  if(!G.pending||G.pending.seat!==me){UI.sel=null}
+  if(G.fx&&G.fx.n!==lastFx){lastFx=G.fx.n;playFx(G.fx.k)}
+  render()}
+function onAct(msg){
+  if(!isEngine||!pend||!G)return;const p=pend.seat,d=msg.data||{};
+  if(G.seats[p].peer!==msg.peer||d.id!==pend.id)return;
+  if(validAns(p,pend.o,d.v))resolvePend(pend.id,d.v)}
+function answer(v){
+  const P=G&&G.pending;if(!P||P.seat!==me||UI.sentId===P.id)return;
+  UI.sel=null;UI.note="";
+  if(isEngine){if(validAns(me,P,v))resolvePend(P.id,v);return}
+  UI.sentId=P.id;render();
+  NR.emit("act",{id:P.id,v}).catch(e=>{UI.sentId=0;UI.note=e&&e.code==="not_permitted"?"你的權限只能觀看，請房主把你設成可以編輯或參與的成員":"送出失敗，請再點一次";render()})}
+
+/* ---- 帳號 ---- */
+let db=null,usr=null,isAdmin=false,AUTH={st:"checking"},unsubKey=null,unsubNick=null,nickTimer=null;
+const ADM={accts:[],nicks:{},unsub:[],msg:"",del:null,dirty:false};
+const AL="abcdefghjkmnpqrstuvwxyz23456789";
+const genPw=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>AL[b%AL.length]).join("");
+async function hashOf(name,pw){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sise|"+name.trim().toLowerCase()+"|"+pw.trim()));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const ADMIN_H="89bf39b91b7a5f34ae4e8f0126feb82145169cd1abae3aaf1c1cd3f86a76fc79";
+const canPlay=()=>AUTH.st==="ok";
+const isAdm=()=>AUTH.st==="ok"&&AUTH.admin===true;
+async function initAuth(){
+  let sv0=null;try{sv0=JSON.parse(localStorage.getItem("sise-auth")||"null")}catch(e){}
+  const savedAdmin=!!(sv0&&sv0.admin&&sv0.h===ADMIN_H);
+  if(!window.claude||!window.claude.use){AUTH=savedAdmin?{st:"ok",admin:true,name:"admin"}:{st:"nodb"};render();return}
+  try{[db,usr]=await Promise.all([window.claude.use("db"),window.claude.use("user")])}catch(e){}
+  try{isAdmin=usr?!!(await usr.canEdit()):false}catch(e){isAdmin=false}
+  if(!db){AUTH=savedAdmin?{st:"ok",admin:true,name:"admin"}:{st:"nodb"};render();return}
+  let sv=null;try{sv=JSON.parse(localStorage.getItem("sise-auth")||"null")}catch(e){}
+  if(sv&&sv.admin&&sv.h===ADMIN_H){AUTH={st:"ok",admin:true,name:"admin"};render();return}
+  if(sv&&typeof sv.h==="string"&&typeof sv.aid==="string")await bindAccount(sv.h,sv.aid,sv.name);else{AUTH={st:"need"};render()}}
+async function bindAccount(h,aid,name){
+  let snap;try{snap=await db.doc("keys/"+h).get()}catch(e){AUTH={st:"need",err:"連不上帳號資料，請稍後再試"};render();return}
+  if(!snap.exists||snap.data().aid!==aid){try{localStorage.removeItem("sise-auth")}catch(e){}AUTH={st:"need",err:name?"這個帳號已失效，請重新登入":""};render();return}
+  AUTH={st:"ok",aid,h,name:String(name||"")};
+  try{localStorage.setItem("sise-auth",JSON.stringify({h,aid,name:AUTH.name}))}catch(e){}
+  if(unsubKey)unsubKey();unsubKey=db.doc("keys/"+h).onSnapshot(s=>{if(!s.metadata.fromCache&&!s.exists)logout("這個帳號已被管理員停用或改了密碼，請重新登入")},()=>{});
+  if(unsubNick)unsubNick();unsubNick=db.doc("nicks/"+aid).onSnapshot(s=>{if(!s.exists)return;const n=String(s.data().nick||"").trim().slice(0,10);if(n&&n!==opt.nick){opt.nick=n;save();render()}},()=>{});
+  render()}
+async function login(){
+  const name=$("lgName").value.trim(),pw=$("lgPw").value.trim();
+  if(!name||!pw){AUTH.err="請輸入帳號和密碼";render();return}
+  AUTH.err="檢查中…";render();
+  const h=await hashOf(name,pw);
+  if(h===ADMIN_H){$("lgPw").value="";AUTH={st:"ok",admin:true,name:"admin"};try{localStorage.setItem("sise-auth",JSON.stringify({admin:true,h}))}catch(e){}render();return}
+  if(!db){AUTH.err="這裡無法驗證帳號";render();return}let snap;
+  try{snap=await db.doc("keys/"+h).get()}catch(e){AUTH.err="連不上帳號資料，請稍後再試";render();return}
+  if(!snap.exists){AUTH.err="帳號或密碼不對";render();return}
+  $("lgPw").value="";await bindAccount(h,String(snap.data().aid),name)}
+function logout(msg){if(unsubKey)unsubKey();if(unsubNick)unsubNick();unsubKey=unsubNick=null;try{localStorage.removeItem("sise-auth")}catch(e){}
+  AUTH={st:"need",err:msg||""};if(mode!=="menu")toMenu();else render()}
+function nickChanged(v){v=v.trim().slice(0,10);if(!v)return;opt.nick=v;save();if(AUTH.st!=="ok"||!db)return;
+  clearTimeout(nickTimer);nickTimer=setTimeout(()=>{db.doc("nicks/"+AUTH.aid).set({nick:v}).catch(()=>{})},800)}
+function openAdmin(){
+  if(!isAdm())return;if(!db){UI.note="這裡連不到帳號資料，後台無法使用";render();return}stopAll();mode="admin";
+  if(!ADM.unsub.length){
+    ADM.unsub.push(db.collection("accts").onSnapshot(s=>{ADM.accts=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.at||0)-(b.at||0));ADM.loaded=true;if(mode==="admin")renderAdminList()},()=>{ADM.msg="讀不到帳號資料";render()}));
+    ADM.unsub.push(db.collection("nicks").onSnapshot(s=>{ADM.nicks={};s.docs.forEach(d=>{ADM.nicks[d.id]=String(d.data().nick||"")});if(mode==="admin")renderAdminList()},()=>{}))}
+  if(!$("adPw").value)$("adPw").value=genPw();
+  render()}
+async function admCreate(){
+  const name=$("adName").value.trim(),pw=$("adPw").value.trim()||genPw(),nick=($("adNick").value.trim()||name).slice(0,10);
+  if(!/^\S{2,20}$/.test(name)){ADM.msg="帳號要 2 到 20 個字，不能有空白";render();return}
+  if(pw.length<4||/\s/.test(pw)){ADM.msg="密碼至少 4 個字，不能有空白";render();return}
+  if(name.toLowerCase()==="admin"||ADM.accts.some(a=>String(a.name).toLowerCase()===name.toLowerCase())){ADM.msg="這個帳號已經有了";render();return}
+  const aid="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),h=await hashOf(name,pw);
+  try{await db.doc("accts/"+aid).set({name,pw,h,at:Date.now()});await db.doc("keys/"+h).set({aid});await db.doc("nicks/"+aid).set({nick});
+    ADM.msg=`已新增：帳號 ${name}，密碼 ${pw}`;$("adName").value="";$("adNick").value="";$("adPw").value=genPw()}
+  catch(e){ADM.msg=e&&e.code==="quota_exceeded"?"新增失敗：資料已滿":"新增失敗，請再試一次"}
+  render()}
+async function admResetPw(aid){const a=ADM.accts.find(x=>x.id===aid);if(!a)return;const pw=genPw(),h=await hashOf(String(a.name),pw);
+  try{await db.doc("keys/"+h).set({aid});if(a.h&&a.h!==h)await db.doc("keys/"+a.h).delete();await db.doc("accts/"+aid).update({pw,h});ADM.msg=`${a.name} 的新密碼：${pw}`}
+  catch(e){ADM.msg="重設失敗，請再試一次"}render()}
+async function admDelete(aid){const a=ADM.accts.find(x=>x.id===aid);if(!a)return;
+  try{if(a.h)await db.doc("keys/"+a.h).delete();await db.doc("nicks/"+aid).delete();await db.doc("accts/"+aid).delete();ADM.msg=`已刪除帳號 ${a.name}`}
+  catch(e){ADM.msg="刪除失敗，請再試一次"}ADM.del=null;render()}
+function admNick(aid,v){v=v.trim().slice(0,10);if(!v)return;db.doc("nicks/"+aid).set({nick:v}).then(()=>{ADM.msg="暱稱已更新";render()}).catch(()=>{ADM.msg="暱稱更新失敗";render()})}
+function renderAdminList(){
+  const L=$("admList");if(L.contains(document.activeElement)){ADM.dirty=true;return}ADM.dirty=false;
+  $("admCount").textContent=`玩家帳號（${ADM.accts.length}）`;
+  L.innerHTML=!ADM.loaded?`<li class="empty">讀取中…</li>`:!ADM.accts.length?`<li>還沒有帳號，從上面新增第一個。</li>`:
+    ADM.accts.map(a=>`<li><div class="top2"><span class="nm">${esc(a.name)}</span><span>密碼 <span class="pw">${esc(a.pw)}</span></span></div>
+    <div class="nrow">暱稱<input data-nick="${esc(a.id)}" maxlength="10" value="${esc(ADM.nicks[a.id]||"")}"></div>
+    <div class="btns2"><button data-a="admCopy" data-id="${esc(a.id)}">複製帳號密碼</button><button data-a="admReset" data-id="${esc(a.id)}">重設密碼</button>
+    <button data-a="admDel" data-id="${esc(a.id)}" class="danger">${ADM.del===a.id?"確定刪除？再按一次":"刪除"}</button></div></li>`).join("")}
+
+/* ---- 畫面 ---- */
+function groupsHTML(hand,cls=""){const b=best(toCnt(hand.map(ci)));
+  return b.m.map(m=>`<div class="g">${m.map(i=>card(i,cls+(UI.sel===i&&cls?" sel":""))).join("")}</div>`).join("")+
+    (b.r.length?`<div class="g loose">${b.r.map(i=>card(i,cls+(UI.sel===i&&cls?" sel":""))).join("")}</div>`:"")}
+function render(){
+  const gate=mode==="menu"&&!canPlay();
+  $("loginView").hidden=!gate;$("adminView").hidden=mode!=="admin";
+  $("menuView").hidden=mode!=="menu"||gate;$("waitView").hidden=!(mode==="queue"||mode==="wait");$("gameView").hidden=!(mode==="single"||mode==="online");
+  $("sndBtn").textContent=opt.sound===false?"音效：關":"音效：開";
+  if(gate)return renderLogin();
+  if(mode==="admin"){$("tinfo").textContent="";$("admMsg").textContent=ADM.msg||(isAdmin?"":"注意：你目前登入的 Claude 帳號沒有這個頁面的編輯權限，新增或修改會失敗。請用頁面擁有者的 Claude 帳號操作。");return renderAdminList()}
+  if(mode==="menu")return renderMenu();
+  if(mode==="queue"||mode==="wait")return renderWait();
+  renderGame()}
+function renderLogin(){
+  $("tinfo").textContent="";
+  $("lgErr").textContent=AUTH.err||"";
+  const off=AUTH.st==="nodb"||AUTH.st==="checking";
+  $("bLogin").disabled=AUTH.st==="checking";
+  $("lgNote").textContent=AUTH.st==="checking"?"檢查帳號中…":AUTH.st==="nodb"?"這裡沒辦法驗證帳號：請登入 Claude，從管理員給你的連結打開這個頁面。":"請輸入管理員給你的帳號和密碼。"}
+function renderMenu(){
+  $("acct").innerHTML=(AUTH.st==="ok"?`<span>帳號 <b>${esc(AUTH.name||"已登入")}</b></span><button data-a="logout">登出</button>`:"")+(isAdm()?`<button data-a="admin" class="gold">後台管理</button>`:"");
+  $("tinfo").textContent="";
+  if(!$("fan").innerHTML)$("fan").innerHTML=[0,9,16,27,4].map((c,i)=>card(c,"big").replace('class="k','style="transform:rotate('+((i-2)*9)+'deg) translateY('+Math.abs(i-2)*6+'px)" class="k')).join("");
+  if(document.activeElement!==$("nick"))$("nick").value=opt.nick;
+  for(const id of["bRandom","bCreate","bJoin"])$(id).disabled=!netOK;
+  $("netNote").textContent=UI.note||(netOK===null?"連線檢查中…":netOK?"連線可用：只有被邀請到這個頁面、權限是可以參與或編輯的成員能一起玩。":"這裡無法連線：用公開連結打開、或沒有參與權限時，只能玩單機。")}
+function renderWait(){
+  const code=window.__code||"";
+  if(mode==="queue"){const Q=netOK?queuePeers():[],lead=Q[0]&&Q[0].peer===myPeer,left=Math.max(0,30-((Date.now()-qT0)/1000|0));
+    $("wTitle").textContent="隨機配對中…";
+    $("wSub").textContent=`目前有 ${Math.max(1,Q.length)} 人在等。湊滿 4 人就開始，${lead?`${left} 秒後`:"等一下"}人不夠會用電腦補位。`;
+    $("wCode").textContent="";$("wList").innerHTML=Q.map(p=>`<li>${esc(String(p.presence.nick||"玩家").slice(0,10))}<span>${p.peer===myPeer?"你":""}</span></li>`).join("");
+    $("wBtns").innerHTML=`<button data-a="tomenu" class="alt">取消</button>`;return}
+  const ps=roomPeers(),isRand=code.startsWith("m-");
+  $("wTitle").textContent=isRand?"配對成功，正在入座…":isEngine?"房間開好了":"已進入房間";
+  $("wSub").textContent=UI.note||(isRand?"等其他玩家進來，最多 8 秒。":isEngine?"把下面的房號告訴朋友，人到了就按開始，空位由電腦補。":"等房主按開始。");
+  $("wCode").textContent=isRand?"":code.replace("room-","");
+  const rows=ps.slice(0,4).map(p=>`<li>${esc(String(p.presence.nick).slice(0,10))}<span>${p.presence.host?"房主":""}${p.peer===myPeer?"・你":""}</span></li>`);
+  while(rows.length<4)rows.push(`<li class="empty">空位（開始後由電腦補）</li>`);
+  if(ps.length>4)rows.push(`<li class="empty">另外 ${ps.length-4} 人會觀戰</li>`);
+  $("wList").innerHTML=rows.join("");
+  $("wBtns").innerHTML=(isEngine&&!isRand?`<button data-a="start">開始（${Math.min(4,ps.length)} 人＋${4-Math.min(4,ps.length)} 電腦）</button>`:"")+`<button data-a="tomenu" class="alt">離開</button>`}
+function renderGame(){
+  const my=me>=0?me:0,P=G.pending,mine=P&&P.seat===me&&me>=0&&!G.result;
+  const pick=mine&&P.kind==="pick"&&UI.sentId!==P.id;
+  $("tinfo").textContent=`${G.mode==="online"?(String(G.code).startsWith("m-")?"隨機連線":"房號 "+String(G.code).replace("room-","")):"單機"}・第 ${G.round} 局・底 ${G.base} 元・牌堆剩 ${G.pile.length} 張`;
+  $("meBtns").innerHTML=mode==="single"?`<button data-a="pause">暫停</button><button data-a="menu">重來</button><button data-a="tomenu">主選單</button>`:`<button data-a="leave">回主選單</button>`;
+  $("opps").innerHTML=[3,2,1].map(r=>{const p=(my+r)%4,n=G.hands[p].length;return`<div class="op ${G.turn===p&&!G.result?"on":""}"><b>${esc(nameOf(p))}</b>${G.dealer===p?'<span class="d">莊</span>':""}<br>${REL[r]}・${n} 張<br><span class="${G.scores[p]>=0?"":"dn"}">${G.scores[p].toLocaleString("zh-TW")} 元</span>${G.open[p].length?`<div class="opn">${G.open[p].map(i=>card(i,"sm")+card(i,"sm")).join("")}</div>`:""}<div class="back">${"<i></i>".repeat(Math.min(n,14))}</div></div>`}).join("");
+  const show=G.flip?{c:G.flip.c,t:`${esc(nameOf(G.flip.by))}翻出`}:G.last?{c:G.last.c,t:`${esc(nameOf(G.last.by))}打出`}:null;
+  $("table").innerHTML=`<div class="pile"><i></i><i></i><i></i><b>${G.pile.length}</b></div>
+   <div class="mid">${show?`${card(show.c,"big pop")}<div class="cap">${show.t}<b>${nm(show.c)}</b></div>`:`<div class="cap">${esc(nameOf(G.dealer))}當莊，先打一張</div>`}</div>
+   <div class="dead">${G.dead.length?"棄牌：":""}${G.dead.slice(-14).map(i=>card(i,"sm")).join("")}</div>`;
+  $("msg").textContent=UI.note||(mine?(UI.sentId===P.id?"已送出，等待中…":fmtMsg(P.msg)):fmtMsg(G.msg)+(P&&!G.result?`・等${nameOf(P.seat)}決定…`:""));
+  $("acts").innerHTML=mine&&UI.sentId!==P.id?(P.kind==="ask"?P.opts.map((o,i)=>`<button data-a="ans-${esc(o[0])}" class="${i?"no":""}">${esc(o[1])}</button>`).join(""):
+    `<button data-a="hint" class="no">提示</button>${UI.sel!=null?`<button data-a="out">打出 ${nm(UI.sel)}</button>`:""}`):"";
+  const h=$("hand");h.classList.toggle("pick",!!pick);
+  if(me<0){h.innerHTML=`<div class="note">房間已滿，你在觀戰。</div>`}
+  else{h.innerHTML=(G.open[me].length?`<div class="g open">${G.open[me].map(i=>card(i,"lock")+card(i,"lock")).join("")}</div>`:"")+groupsHTML(G.hands[me],"mine");
+    if(pick){const L=legal(G.hands[me]);for(const k of h.querySelectorAll(".k.mine"))if(!L.includes(cid(k)))k.classList.add("dim")}}
+  let info=me<0?"":`<span>你的金額 <b>${G.scores[me].toLocaleString("zh-TW")} 元</b>${G.dealer===me?"・莊":""}</span>`;
+  if(me>=0&&!pick&&!G.result){const w=waits(G.hands[me]);
+    info+=w.length?`<span>・聽：</span>${w.map(i=>card(i,"sm")).join("")}`:`<span>・還差 ${best(toCnt(G.hands[me])).left} 張散牌</span>`}
+  $("info").innerHTML=info;
+  $("strat").innerHTML=`<span>提示策略</span>`+Object.entries(STRAT).map(([k,v])=>`<button data-a="st-${k}" aria-pressed="${opt.strat===k}">${v}</button>`).join("");
+  const sc=me>=0?G.scores[me]:0,a=$("myAmt");a.textContent=fmt(sc)+" 元";a.className="amt "+(sc>0?"up":sc<0?"dn":"");
+  $("myLab").textContent=mode==="single"?"你的金額（單機）":"你的金額（這個房間）";
+  $("ov").innerHTML=UI.gone?`<div class="ov" style="place-items:center"><div class="sheet"><h2>房主離開了</h2><div class="sub">這桌牌局結束，回主選單再開一桌吧。</div><button data-a="tomenu">回主選單</button></div></div>`
+    :paused?`<div class="ov" style="place-items:center"><div class="sheet" style="text-align:center"><h2>暫停中</h2><div class="sub">牌局停在這裡，按繼續就接著打。</div><button data-a="resume">繼續</button></div></div>`
+    :UI.menu?`<div class="ov"><div class="sheet"><h2>要重來嗎？</h2><div class="sub">目前你 ${fmt(G.scores[0])} 元，已經打了 ${G.round} 局。</div>
+    <button data-a="redeal" class="opt">重發這一局（金額不變）</button><button data-a="wipe">單機金額全部歸零，從頭開始</button><button data-a="cancel" class="opt ghost">取消，繼續玩</button></div></div>`
+    :G.result?resultHTML():""}
+function resultHTML(){const R=G.result;
+  const btn=mode==="single"||isEngine?`<button data-a="nx">下一局${mode==="online"?"（15 秒後自動開始）":""}</button>`:`<button disabled style="opacity:.6">等房主開下一局…</button>`;
+  if(R.draw)return`<div class="ov"><div class="sheet"><h2>流局</h2><div class="sub">牌堆翻完，沒有人胡。換${esc(nameOf(G.dealer))}當莊。</div>${btn}</div></div>`;
+  const how=R.type==="self"?"自摸":R.type==="pile"?`胡${esc(nameOf(R.from))}翻出的牌`:`胡${esc(nameOf(R.from))}打的牌（放槍）`;
+  return`<div class="ov"><div class="sheet"><h2>${R.q===me?"你胡了！":esc(nameOf(R.q))+" 胡了"}</h2><div class="sub">${how}：${nm(R.c)}</div>
+  <div class="row">${groupsHTML(R.hand)}</div>
+  ${R.sc.flips.length?`<div class="lbl">翻 5 張（紅框＝手牌裡有）</div><div class="row">${R.sc.flips.map((f,i)=>card(f,R.sc.hits[i]?"hit":"miss")).join("")}</div>`:""}
+  <div class="chips">${R.sc.parts.map(p=>`<span>${esc(p[0])} ${p[1]?"+"+(p[1]|0):"0"}</span>`).join("")}<span>× 底 ${G.base|0}</span></div>
+  <div class="pay">${R.sc.m?`${R.sc.m|0} 倍・${R.type==="dis"?esc(nameOf(R.from))+"付":"每家付"} ${(R.each|0).toLocaleString("zh-TW")} 元`:"四色胡牌，不用付"}</div>
+  <table class="sc">${[0,1,2,3].map(p=>`<tr><td>${esc(nameOf(p))}</td><td class="${R.delta[p]>0?"up":R.delta[p]<0?"dn":""}">${R.delta[p]?fmt(R.delta[p]|0):"—"}</td><td>${(G.scores[p]|0).toLocaleString("zh-TW")} 元</td></tr>`).join("")}</table>
+  ${btn}</div></div>`}
+
+/* ---- 操作 ---- */
+document.addEventListener("click",e=>{
+  actx();
+  const b=e.target.closest("[data-a]");
+  if(b){const a=b.dataset.a;
+    if(a==="login"){login();return}
+    if(a==="logout"){logout();return}
+    if(a==="admin"){openAdmin();return}
+    if(a==="admCreate"){admCreate();return}
+    if(a==="admCopy"){const x=ADM.accts.find(q=>q.id===b.dataset.id);if(x){navigator.clipboard.writeText(`四色牌帳號：${x.name}\n密碼：${x.pw}`).then(()=>{ADM.msg=`已複製 ${x.name} 的帳號密碼`;render()},()=>{ADM.msg="複製失敗，請手動抄下";render()})}return}
+    if(a==="admReset"){admResetPw(b.dataset.id);return}
+    if(a==="admDel"){if(ADM.del===b.dataset.id)admDelete(b.dataset.id);else{ADM.del=b.dataset.id;render()}return}
+    if(["single","random","create","joinCode"].includes(a)&&!canPlay()){render();return}
+    if(a==="single"){UI.note="";startSingle();return}
+    if(a==="random"){startQueue();return}
+    if(a==="create"){enterRoom("room-"+String(1000+Math.random()*9000|0),true,null);return}
+    if(a==="joinCode"){const c=$("codeIn").value.trim();if(!/^\d{4}$/.test(c)){UI.note="房號是 4 位數字";render();return}enterRoom("room-"+c,false,null);return}
+    if(a==="start"){hostStart();return}
+    if(a==="tomenu"||a==="leave"){toMenu();return}
+    if(a==="nx"){if(mode==="single"||isEngine)newRound();return}
+    if(a==="sound"){opt.sound=opt.sound===false;save();render();if(opt.sound)snd("tap");return}
+    if(a==="pause"){paused=true;render();return}
+    if(a==="resume"){paused=false;const q=resumeQ;resumeQ=[];q.forEach(f=>f());render();return}
+    if(a==="menu"){UI.menu=true;render();return}
+    if(a==="cancel"){UI.menu=false;render();return}
+    if(a==="redeal"){UI.menu=false;if(!G.result)G.round--;newRound();return}
+    if(a==="wipe"){S.scores=[0,0,0,0];S.round=0;S.dealer=0;save();startSingle();return}
+    if(a==="hint"){if(me<0)return;UI.sel=stratDiscard(G.hands[me],G.open[me]);UI.note=`提示（${STRAT[opt.strat]}）：打 ${nm(UI.sel)}`;render();return}
+    if(a.startsWith("st-")){opt.strat=a.slice(3);save();render();return}
+    if(a==="out"&&UI.sel!=null){answer(UI.sel);return}
+    if(a.startsWith("ans-")){answer(a.slice(4));return}
+    return}
+  const k=e.target.closest(".hand .k.mine"),P=G&&G.pending;
+  if(k&&P&&P.seat===me&&P.kind==="pick"){const id=cid(k);
+    if(!legal(G.hands[me]).includes(id)){UI.note="手上有單張的將帥或卒兵，要先打出去";UI.sel=null;render();return}
+    if(UI.sel===id)answer(id);else{snd("tap");UI.sel=id;UI.note="";render()}}});
+$("nick").addEventListener("input",e=>nickChanged(e.target.value));
+$("admList").addEventListener("change",e=>{const i=e.target.closest("[data-nick]");if(i)admNick(i.dataset.nick,i.value)});
+$("admList").addEventListener("focusout",()=>setTimeout(()=>{if(ADM.dirty&&mode==="admin")renderAdminList()},0));
+$("lgPw").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("codeIn").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4)});
+$("oBase").value=opt.base;$("oSpeed").value=String(opt.speed);$("oForce").checked=!!opt.forceGP;
+$("oForce").onchange=e=>{opt.forceGP=e.target.checked;if(G&&mode==="single")G.force=opt.forceGP;save();render()};
+$("oBase").onchange=e=>{opt.base=Math.max(1,+e.target.value||20);if(G&&mode==="single")G.base=opt.base;save();render()};
+$("oSpeed").onchange=e=>{opt.speed=+e.target.value;save()};
+render();initNet();initAuth();
+}
+</script>
+</body></html>
